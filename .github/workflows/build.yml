@@ -36,8 +36,11 @@ jobs:
           K=$(printf %s "$KEY" | LC_ALL=C tr -cd 'A-Za-z0-9+/=' | grep -oE 'MII.*' || true)
           P=$(printf %s "$PASS" | LC_ALL=C tr -cd 'A-Za-z0-9')
           echo "::add-mask::$P"
-          [ ${#K} -eq 1388 ] || { echo "::error::KEYSTORE_BASE64 is ${#K} characters long instead of 1388"; exit 1; }
-          [ ${#P} -eq 24 ] || { echo "::error::KEYSTORE_PASSWORD is ${#P} characters long instead of 24"; exit 1; }
+          K=${K%ENDOFKEY}
+          BAD=0
+          [ ${#K} -eq 1388 ] || { echo "::error::KEYSTORE_BASE64 is ${#K} characters long instead of 1388"; BAD=1; }
+          [ ${#P} -eq 24 ] || { echo "::error::KEYSTORE_PASSWORD is ${#P} characters long instead of 24"; BAD=1; }
+          [ $BAD -eq 0 ] || exit 1
           printf %s "$K" | base64 -d > "$RUNNER_TEMP/key.p12"
           keytool -list -storetype PKCS12 -keystore "$RUNNER_TEMP/key.p12" -storepass "$P" -alias blobjellypop > /dev/null || { echo "::error::The key and its password don't match"; exit 1; }
           echo "KEYSTORE_FILE=$RUNNER_TEMP/key.p12" >> "$GITHUB_ENV"

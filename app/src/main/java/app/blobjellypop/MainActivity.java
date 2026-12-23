@@ -103,7 +103,8 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         web.evaluateJavascript("window.onBack?onBack():'exit'", r -> {
-            if (r == null || r.contains("exit")) finish();
+            // step out to the home screen but stay ready, so coming back is instant
+            if (r == null || r.contains("exit")) moveTaskToBack(true);
         });
     }
 

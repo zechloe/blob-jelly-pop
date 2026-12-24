@@ -2442,7 +2442,8 @@ let path=store.get('path')!=='0',slowDrop=store.get('slow')==='1',minM=clamp(+st
 let mode=store.get('mode')==='B'?'B':'A',sim,paused=true,rot=0,vr=0,drag=null,snap=0,lag=0,vlag=0,heroT=9,shake=0,burst=0,topY=0,pxR=100,time=0,endT=0,fear=0,mood=null,moodT=0,idle=0,viewing=false,vFace='happy',vRot=0,sunk=0;
 const frontCol=()=>((Math.round(-rot/TAU*N)%N)+N)%N,feel=(m,t)=>{mood=m;moodT=t};
 // lev = the furthest level reached in each mode. Replays and test levels never move it back.
-function begin(l=lev[mode],o={}){playing=true;atHome=false;level=l;if(!o.test)store.set('mode',mode);tune();
+const nowAt=m=>{const a=Math.floor(+store.get('at'+m)||0);return a>0&&a<=lev[m]?a:lev[m]};
+function begin(l=nowAt(mode),o={}){playing=true;atHome=false;level=l;if(!o.test){store.set('mode',mode);store.set('at'+mode,l)}tune();
   sim=o.save?Sim.load(o.save):new Sim(l,mode,{plain:cakes,help:o.test?0:fails[mode+l]||0});if(!o.save){sim.help=fails[mode+l]||0;sim.test=!!o.test}stageUp();if(o.save&&o.save.pp){total+=o.save.pp;store.set('points',total)}keep();if(o.save&&sim.over())sim.after();
   const h=sim.cfg.hard;if(!o.save){const e=$('intro');e.className=h?hardV?'hard hv '+(HARD[hardV].c||''):'hard':'';e.innerHTML=h?hardIntro(hardV,l):`<b>Level</b><i>${l}</i>`;void e.offsetWidth;e.classList.add('go')}else $('intro').className='';
   clearTimeout(badge);$('lvP').className='';hardBadge(hardV,level);introT.forEach(clearTimeout);if(h&&hardV&&!o.save)hardFly();if(sim.cfg.hard)badge=setTimeout(()=>{if(atHome)return;$('lvP').className='on';$('intro').className=''},o.save?0:hardWait(hardV))}
@@ -2529,7 +2530,7 @@ function events(){const late=[];for(let e;e=sim.ev.shift()||late.shift();){if(e.
   if(e.t==='nope')blip(1200,1000,.07,.06,'triangle');
   if(e.t==='stick'){blip(200,120,.14,.14)}
   if(e.t==='rise')blip(110,170,.25,.12,'triangle');
-  if(e.t==='win'){toast('Level Clear!');buzz(25,70,40);won=true;if(sim.cfg.hard)rain();if(!sim.test){if(mode==='B'){const m0=meter(),m=Math.min(STK.meter,m0+meterGain(sim.moves,sim.movesMax));mtNew=m-m0;store.set('meter',m)}delete fails[mode+level];store.set('fails',JSON.stringify(fails));unskip();if(level>=lev[mode]){lev[mode]=level+1;store.set(mode,level+1)}}keep();celebrate();[523,659,784,1047].forEach((f,i)=>blip(f,f,.22,.1,'triangle',i*.1));endT=2.3}
+  if(e.t==='win'){toast('Level Clear!');buzz(25,70,40);won=true;if(sim.cfg.hard)rain();if(!sim.test){if(mode==='B'){const m0=meter(),m=Math.min(STK.meter,m0+meterGain(sim.moves,sim.movesMax));mtNew=m-m0;store.set('meter',m)}delete fails[mode+level];store.set('fails',JSON.stringify(fails));unskip();if(level>=lev[mode]){lev[mode]=level+1;store.set(mode,level+1)}store.set('at'+mode,level+1)}keep();celebrate();[523,659,784,1047].forEach((f,i)=>blip(f,f,.22,.1,'triangle',i*.1));endT=2.3}
   if(e.t==='lose'){if(!sim.test){fails[mode+level]=(fails[mode+level]||0)+1;store.set('fails',JSON.stringify(fails))}keep();feel('cry',99);blip(330,110,.6,.12,'triangle');endT=1.5}}}
 function showEnd(){const w=sim.state==='win';return showWin(!w);$('eT').textContent=w?`Level ${sim.cfg.l} Clear!`:mode==='A'?'The Jellies Reached the Top':'Out of Moves';
   $('eP').textContent=w?'The next one is ready.':'Same level, same starting tower.';$('eS').textContent=sim.points?`+${fmt(sim.points)} Coins`:'';$('eB').textContent=w?'Next Level':'Try Again';$('end').hidden=false;const t=sim.test,nx=t||level+1>=lev[mode]?level+1:lev[mode];$('eB').onclick=()=>{begin(w?nx:level,{test:t});paused=false};$('eH').onclick=goHome}
@@ -2540,7 +2541,7 @@ const LOSE={A:['Tower Full!','So Close!','Jelly Breach!','Oops!'],B:['Out of Mov
 const say=(txt,d0)=>{let i=0;return txt.split(' ').map(w=>`<span class="w">${[...w].map(c=>`<span${i%2?'':' class="k"'} style="animation-delay:${d0+i*.05}s,${1.4+(i++)*.09}s">${c}</span>`).join('')}</span>`).join(' ')};
 function fitLose(){const e=$('wT').querySelector('.l2.sm');if(!e)return;let f=42;e.style.fontSize='';const room=Math.min(352,innerWidth-16);while(e.offsetWidth>room&&f>30)e.style.fontSize=(--f)+'px'}
 function loseWord(){const L=LOSE[mode];if(loseTry>=0)return L[loseTry%L.length];const n=(+store.get('loseN')||0)+1;store.set('loseN',n);return L[n%L.length]}
-function showWin(lose){if(!sim.test)loseTry=-1;const t=sim.test,nx=t||level+1>=lev[mode]?level+1:lev[mode],l=sim.cfg.l,pts=sim.points||0,W=$('win');W.className=lose?'lose':'';
+function showWin(lose){if(!sim.test)loseTry=-1;const t=sim.test,nx=level+1,l=sim.cfg.l,pts=sim.points||0,W=$('win');W.className=lose?'lose':'';
   
   $('wT').innerHTML=`${sim.cfg.hard?`<div class="hvT ${HARD[hardV].c||''}"><b data-t="Hard Mode">Hard Mode</b><i>Level ${l}</i></div>`:`<div class="l1">Level ${l}</div>`}${lose?`<div class="l2 sm">${say(loseWord(),.22)}</div>`:`<div class="l2">${[...'Clear!'].map((c,i)=>`<span${i%2?'':' class="k"'} style="animation-delay:${.22+i*.06}s,${1.4+i*.09}s">${c}</span>`).join('')}</div>`}`;
   $('wC').className='coins'+(pts?'':' none');$('wN').textContent='+0';
@@ -2574,13 +2575,13 @@ addEventListener('keydown',e=>{if(paused||atHome||/INPUT|BUTTON/.test(e.target.t
 const hide=(...a)=>a.forEach(i=>{if($(i))$(i).hidden=true});
 const play=(m,l,o)=>{audio();mode=m;hide('home','menu','pause','levels','shop','end','win','lab');$('hud').hidden=false;begin(l,o);paused=false;cv.focus()};
 const saved=m=>{const o=J('save'+m,null);if(o&&o.v===1&&!o.x){const f=c=>c===9?RB:c>10?c+RB-9:c;o.c.forEach(k=>k.forEach(x=>x[0]=f(x[0])));o.a=f(o.a);o.b=f(o.b);o.v=2}return o&&o.v===2&&!o.x?o:null};
-const go=m=>{const o=saved(m);play(m,o?o.l:lev[m],o?{save:o}:{})};
+const go=m=>{const o=saved(m);play(m,o?o.l:nowAt(m),o?{save:o}:{})};
 // a home button shrinks and springs back before it opens
 $('homeC').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ok){delete b.dataset.ok;return}e.stopPropagation();e.preventDefault();if($('homeC').querySelector('.go'))return;audio();blip(520,700,.09,.08,'triangle');b.classList.add('go');$('home').classList.remove('in');setTimeout(()=>{b.classList.remove('go');if($('home').hidden)return;b.dataset.ok=1;b.click()},calm?0:270)},true);
 $('pA').onclick=()=>go('A');$('pB').onclick=()=>go('B');
 // home: Panny on a full tower, close up
 function goHome(){setFrom='home';keep(1);playing=false;atHome=true;paused=true;store.set('open','');hide('pause','menu','end','win','levels','shop','hud');$('intro').className='';$('lvP').className='';clearTimeout(badge);$('home').hidden=false;
-  for(const m of'AB'){const o=saved(m);$('p'+m+'s').textContent='Level '+(o?o.l:lev[m])}
+  for(const m of'AB'){const o=saved(m);$('p'+m+'s').textContent='Level '+(o?o.l:nowAt(m))}
   const keepMode=mode;mode='B';level=1;sim=new Sim(2,'B',{trial:true});stageUp();mode=keepMode}
 let setFrom='home';const openSet=f=>{setFrom=f;hide('pause');$('menu').hidden=false;if($('lvIn'))$('lvIn').value=level};
 $('hO').onclick=()=>{audio();openSet('home')};$('paO').onclick=()=>openSet('pause');
@@ -2588,7 +2589,7 @@ $('close').onclick=()=>{hide('menu');if(setFrom==='pause')$('pause').hidden=fals
 function pause(f){if((paused&&f!==1)||cd||!$('rdy').hidden||atHome||!playing||sim.state!=='play'||!$('pause').hidden||viewing)return;paused=true;drag=null;keep(1);$('paT').textContent=sim.stack?'Stacked':(mode==='A'?'Rise':'Drizzle')+', Level '+level;$('paS').textContent=sim.stack?'End Round':'Skip Level';$('pause').hidden=false}
 $('menuB').onclick=pause;$('paR').onclick=()=>{audio();hide('pause');paused=false};$('paH').onclick=goHome;
 const unskip=()=>{skipped[mode]=skipped[mode].filter(x=>x!==level);store.set('skip'+mode,JSON.stringify(skipped[mode]))};
-$('paS').onclick=()=>{const t=sim.test;if(sim.stack){sim.time=0;sim.hold=0;hide('pause');paused=false;return}if(!t){if(level>=lev[mode]){lev[mode]=level+1;store.set(mode,lev[mode]);if(!skipped[mode].includes(level))skipped[mode].push(level);store.set('skip'+mode,JSON.stringify(skipped[mode]))}}play(mode,t?level+1:Math.max(level+1,lev[mode]),{test:t})};
+$('paS').onclick=()=>{const t=sim.test;if(sim.stack){sim.time=0;sim.hold=0;hide('pause');paused=false;return}if(!t){if(level>=lev[mode]){lev[mode]=level+1;store.set(mode,lev[mode]);if(!skipped[mode].includes(level))skipped[mode].push(level);store.set('skip'+mode,JSON.stringify(skipped[mode]))}}play(mode,level+1,{test:t})};
 // levels: 25 to a page, opening on the page you are on
 let lm='A',lpg=0,lsk=false;const PG=25,tick='<svg viewBox="0 0 16 14"><path d="M2 7.500 6 11.500 14 2.500" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',again='<svg viewBox="0 0 16 16"><path d="M13 8A5 5 0 1 1 10.500 3.700M10 1l1.500 3L8.300 5" fill="none" stroke="#fff" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function drawLv(){const top=lev[lm],sk=[...skipped[lm]].sort((a,b)=>a-b),list=lsk?sk.slice(lpg*PG,lpg*PG+PG):Array.from({length:PG},(_,i)=>lpg*PG+i+1),pages=lsk?Math.max(1,Math.ceil(sk.length/PG)):Math.max(40,Math.ceil(top/PG));
